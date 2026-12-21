@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TaskFlow</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:-apple-system,Segoe UI,Roboto,sans-serif;background:linear-gradient(135deg,#4f46e5,#9333ea,#ec4899);display:flex;justify-content:center;padding:40px 16px;color:#1f2937}
+.card{background:#fff;width:100%;max-width:760px;border-radius:20px;padding:28px;box-shadow:0 20px 50px rgba(0,0,0,.25);height:fit-content}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px}
+h1{margin:0;font-size:28px;background:linear-gradient(90deg,#4f46e5,#ec4899);-webkit-background-clip:text;color:transparent}
+.count{background:#eef2ff;color:#4f46e5;padding:6px 14px;border-radius:20px;font-size:13px;font-weight:600}
+form{display:flex;gap:10px;margin-bottom:22px}
+input{flex:1;padding:14px 16px;border:2px solid #e5e7eb;border-radius:12px;font-size:15px;outline:none}
+input:focus{border-color:#7c3aed}
+button{border:none;cursor:pointer;font-weight:600;border-radius:12px}
+.add{background:linear-gradient(90deg,#4f46e5,#9333ea);color:#fff;padding:0 24px;font-size:15px}
+.add:hover{opacity:.9}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:12px;color:#6b7280;text-transform:uppercase;padding:10px 8px;border-bottom:2px solid #f3f4f6}
+td{padding:14px 8px;border-bottom:1px solid #f3f4f6}
+tr:hover td{background:#faf5ff}
+.badge{padding:5px 12px;border-radius:20px;font-size:12px;font-weight:600;cursor:pointer;border:none}
+.pending{background:#fef3c7;color:#92400e}
+.done{background:#d1fae5;color:#065f46}
+.strike{text-decoration:line-through;color:#9ca3af}
+.del{background:#fee2e2;color:#b91c1c;padding:6px 12px;font-size:13px}
+.empty{text-align:center;color:#9ca3af;padding:30px}
+#toast{position:fixed;top:24px;right:24px;background:#059669;color:#fff;padding:14px 22px;border-radius:12px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.25);transform:translateX(150%);transition:transform .4s}
+#toast.show{transform:translateX(0)}
+canvas{position:fixed;inset:0;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="fx"></canvas>
+<div id="toast"></div>
+<div class="card">
+<header><h1>TaskFlow</h1><span class="count" id="count">0 tasks</span></header>
+<form id="form"><input id="title" placeholder="What needs to be done?" autocomplete="off"><button class="add">Add task</button></form>
+<table>
+<thead><tr><th>ID</th><th>Task</th><th>Status</th><th></th></tr></thead>
+<tbody id="rows"></tbody>
+</table>
+</div>
+<script>
+const rows=document.getElementById('rows'),toast=document.getElementById('toast');
+function showToast(m){toast.textContent=m;toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),2200)}
+function confetti(){
+const c=document.getElementById('fx'),x=c.getContext('2d');c.width=innerWidth;c.height=innerHeight;
+const p=Array.from({length:120},()=>({x:innerWidth/2,y:innerHeight/3,vx:(Math.random()-.5)*14,vy:Math.random()*-12-2,s:Math.random()*8+4,c:'hsl('+Math.random()*360+',90%,60%)'}));
+let f=0;(function t(){x.clearRect(0,0,c.width,c.height);p.forEach(a=>{a.x+=a.vx;a.y+=a.vy;a.vy+=.35;x.fillStyle=a.c;x.fillRect(a.x,a.y,a.s,a.s)});if(++f<90)requestAnimationFrame(t);else x.clearRect(0,0,c.width,c.height)})()}
+async function load(){
+const r=await fetch('/api/tasks');const d=await r.json();
+document.getElementById('count').textContent=d.length+(d.length===1?' task':' tasks');
+if(!d.length){rows.innerHTML='<tr><td colspan="4" class="empty">No tasks yet. Add your first one above.</td></tr>';return}
+rows.innerHTML=d.map(t=>'<tr><td>'+t.id+'</td><td class="'+(t.done?'strike':'')+'">'+t.title.replace(/</g,'&lt;')+'</td><td><button class="badge '+(t.done?'done':'pending')+'" onclick="toggle('+t.id+','+t.done+')">'+(t.done?'Done':'Pending')+'</button></td><td><button class="del" onclick="removeTask('+t.id+')">Delete</button></td></tr>').join('')}
+document.getElementById('form').onsubmit=async e=>{e.preventDefault();const i=document.getElementById('title');if(!i.value.trim())return;
+await fetch('/api/tasks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:i.value})});i.value='';showToast('Task added');load()};
+async function toggle(id,done){await fetch('/api/tasks/'+id,{method:'PUT'});if(!done){showToast('Task completed! Great job');confetti()}load()}
+async function removeTask(id){await fetch('/api/tasks/'+id,{method:'DELETE'});showToast('Task deleted');load()}
+load();
+</script>
+</body>
+</html>
